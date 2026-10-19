@@ -193,7 +193,8 @@ export default class RoleIndex extends base {
     return {
       saveId: this.e.uid,
       uid: this.e.uid,
-      role,
+      name: (this.e.sender.card || this.e.sender.nickname || "").replace(this.e.uid, "").trim(),
+      user_id: this.e.user_id,
       line,
       avatars,
       bg: lodash.random(1, 3),
