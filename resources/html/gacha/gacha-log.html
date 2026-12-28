@@ -36,6 +36,33 @@
     </div>
     {{/each}}
 
+    {{if radiance}}
+    <div class="radiance_box">
+      <div class="radiance_head">
+        <span class="radiance_title">捕获明光预测</span>
+        <span class="radiance_sub">明光单计数器模型</span>
+      </div>
+      <div class="radiance_row">
+        <div class="radiance_item">
+          <div class="num">{{radiance.counter}}<span class="unit">点</span></div>
+          <div class="lable">当前明光值{{if radiance.confidence < 99.5}} · 置信{{radiance.confidenceText}}{{/if}}</div>
+        </div>
+        <div class="radiance_item">
+          <div class="num">{{radiance.nextRadianceText}}</div>
+          <div class="lable">下次五星触发明光</div>
+        </div>
+        <div class="radiance_item">
+          <div class="num">{{radiance.nextFeaturedText}}</div>
+          <div class="lable">下次五星获得UP</div>
+        </div>
+      </div>
+      {{if radiance.isGuaranteed}}
+      <div class="radiance_note">当前是大保底，下一个五星必定UP；再下次小保底触发明光 {{radiance.smallRadianceText}}</div>
+      {{/if}}
+      <div class="radiance_note">按五星历史推算，仅供参考</div>
+    </div>
+    {{/if}}
+
     <div class="line_box">
       <span class="line"></span>
       <span class="text">五星历史 {{firstTime}} ~ {{lastTime}}</span>

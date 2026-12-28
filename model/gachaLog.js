@@ -7,6 +7,7 @@ import common from "../../../lib/common/common.js"
 import gsCfg from "./gsCfg.js"
 import { Character, Weapon } from "#miao.models"
 import { pathToFileURL } from "node:url"
+import { predictRadiance, formatRadiancePercent, RADIANCE_VERSION_TIME } from "./radiance.js"
 
 const poolFile = path.join(
   process.cwd(),
@@ -961,6 +962,7 @@ export default class GachaLog extends base {
           item_type: val.item_type,
           num: 0,
           isUp,
+          time: val.time,
         })
       }
       fiveLogNum++
@@ -1320,6 +1322,12 @@ export default class GachaLog extends base {
     //   hasMore = true
     // }
 
+    // 捕获明光预测：只有原神角色活动祈愿（含祈愿 II）参与明光计数
+    let radiance = null
+    if (!this.e.isSr && type === 301) {
+      radiance = this.buildRadiance(data)
+    }
+
     return {
       ...this.screenData,
       saveId: this.uid,
@@ -1340,9 +1348,38 @@ export default class GachaLog extends base {
       luckRating: data.luckRating,
       luckTitle: data.luckTitle,
       luckImage: data.luckImage,
+      radiance,
       line,
       hasMore,
       max,
+    }
+  }
+
+  /**
+   * 角色活动祈愿的捕获明光预测。
+   * fiveLog 是新→旧顺序，模型需要旧→新；只取 5.0 之后的五星参与明光计数。
+   */
+  buildRadiance(data) {
+    const fiveLog = data?.fiveLog || []
+    if (!fiveLog.length) return null
+    const fiveStars = fiveLog
+      .filter(item => item?.time && item.time >= RADIANCE_VERSION_TIME)
+      .map(item => ({ isUp: !!item.isUp, time: item.time }))
+      .reverse()
+    if (!fiveStars.length) return null
+    // 记录最早能追到 5.0 之前 → 视作从 5.0 开始完整，明光值从 3 点起算；否则按长期分布推算
+    const start = String(data.firstTime || "") <= RADIANCE_VERSION_TIME ? "version_5_0" : "unknown"
+    const res = predictRadiance(fiveStars, { start })
+    if (!res) return null
+    return {
+      ...res,
+      confidenceText: `${Math.round(res.confidence)}%`,
+      nextRadianceText: formatRadiancePercent(res.nextRadiance),
+      nextFeaturedText: formatRadiancePercent(res.nextFeatured),
+      smallRadianceText: formatRadiancePercent(res.smallRadiance),
+      smallFeaturedText: formatRadiancePercent(res.smallFeatured),
+      isGuaranteed: res.currentPity === "guaranteed",
+      fromVersion5: start === "version_5_0",
     }
   }
 
