@@ -29,7 +29,7 @@ export default class RoleIndex extends base {
     this.area = {
       蒙德: 1,
       璃月: 2,
-      雪山: 3,
+      龙脊雪山: 3,
       稻妻: 4,
       渊下宫: 5,
       层岩巨渊: 6,
@@ -92,8 +92,6 @@ export default class RoleIndex extends base {
     })
 
     this.areaName = lodash.invert(this.area)
-
-    this.headIndexStyle = `<style> .head_box { background: url(${this.screenData.pluResPath}img/roleIndex/namecard/${lodash.random(1, 8)}.png) #f5f5f5; background-position-x: 30px; background-repeat: no-repeat; border-radius: 15px; font-family: tttgbnumber; padding: 10px 20px; position: relative; background-size: auto 101%; }</style>`
   }
 
   async roleCard() {
@@ -709,9 +707,39 @@ export default class RoleIndex extends base {
 
     resIndex.world_explorations = lodash.orderBy(resIndex.world_explorations, ["id"], ["desc"])
 
+    const displayExplor = {}
+    for (const display of resIndex.world_exploration_display || []) {
+      displayExplor[display.exploration_id] = display.group?.items || []
+    }
+
+    const exLine = {
+      8: [
+        area => ({
+          name: "梦之树",
+          text: `${area.offerings?.[0]?.level ?? 0}级`,
+        }),
+        area => ({
+          name: "甘露池",
+          text: `${area.offerings?.[1]?.level ?? 0}级`,
+        }),
+      ],
+      19: [
+        area => ({
+          name: "摹忆中枢",
+          text: `${area.offerings?.[0]?.level ?? 0}级`,
+        }),
+      ],
+      20: [
+        area => ({
+          name: "影域解析",
+          text: `${area.offerings?.[0]?.level ?? 0}级`,
+        }),
+      ],
+    }
+
     let explor = []
     for (let val of resIndex.world_explorations) {
-      if ([7, 11, 12, 13].includes(val.id)) continue
+      if ([3, 5, 6, 7, 10, 11, 12, 13, 14, 16, 18].includes(val.id)) continue
 
       val.name = this.areaName[val.id]
         ? this.areaName[val.id]
@@ -726,54 +754,34 @@ export default class RoleIndex extends base {
           },
         ],
       }
+      if (Number(val.id) === 10) tmp.line = []
 
-      if (val.id == 10) tmp.line = []
+      let group = displayExplor[val.id] || []
+      // 旧接口/账号数据没有 world_exploration_display 时保留原地下区域显示。
+      if (!group.length && [6, 10].includes(Number(val.id))) {
+        const areaIds = Number(val.id) === 10 ? [13, 12, 11] : [7]
+        group = areaIds
+          .map(id => resIndex.world_explorations.find(area => Number(area.id) === id))
+          .filter(Boolean)
+          .map(area => ({ area_ids: [area.id], exploration_percentage: area.exploration_percentage }))
+      }
 
-      if (["蒙德", "璃月", "稻妻", "须弥", "枫丹", "纳塔", "挪德卡莱"].includes(val.name)) {
+      for (const item of group) {
+        const aid = item.area_ids?.find(id => [10, 6].includes(Number(id))) ?? item.area_ids?.[0]
+        if (aid && this.areaName[aid]) {
+          tmp.line.push({
+            name: this.areaName[aid],
+            text: `${item.exploration_percentage / 10}%`,
+          })
+        }
+      }
+
+      if ([1, 2, 4, 8, 9, 15, 17].includes(Number(val.id))) {
         tmp.line.push({ name: "声望", text: `${val.level}级` })
       }
 
-      if ([6, 10].includes(val.id)) {
-        let oidArr = [7]
-        if (val.id == 10) oidArr = [13, 12, 11]
-        for (let oid of oidArr) {
-          let underground = lodash.find(resIndex.world_explorations, function (o) {
-            return o.id == oid
-          })
-          if (underground) {
-            tmp.line.push({
-              name: this.areaName[underground.id],
-              text: `${underground.exploration_percentage / 10}%`,
-            })
-          }
-        }
-      }
-
-      if (
-        ["雪山", "稻妻", "层岩巨渊", "须弥", "枫丹", "沉玉谷", "纳塔", "空之神殿"].includes(
-          val.name,
-        )
-      ) {
-        if (val.offerings[0].name.includes("流明石")) {
-          val.offerings[0].name = "流明石"
-        }
-        if (val.offerings[0].name == "桓那兰那的梦之树") {
-          val.offerings[0].name = "梦之树"
-        }
-        if (val.offerings[0].name.includes("露景泉")) {
-          val.offerings[0].name = "露景泉"
-        }
-        if (val.offerings[0].name.includes("煅石之火")) {
-          val.offerings[0].name = "煅石之火"
-        }
-        if (val.offerings[0].name.includes("空之神殿·摹忆中枢")) {
-          val.offerings[0].name = "摹忆中枢"
-        }
-
-        tmp.line.push({
-          name: val.offerings[0].name,
-          text: `${val.offerings[0].level}级`,
-        })
+      for (const ext of exLine[val.id] || []) {
+        tmp.line.push(ext(val))
       }
 
       explor.push(tmp)
